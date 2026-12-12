@@ -4,14 +4,48 @@ Planning a trip to Japan? Check the weather in Tokyo,
 discover traditional inns in Kyoto, and generate a video
 preview of Tokyo Tower at night — all in one conversation.
 
-![Smart Travel Concierge Demo](./demo.gif)
+![Smart Travel Concierge chat showing a travel planning conversation](./demo.gif)
 
 Built with **Google ADK**, **Vertex AI**, and **Google Maps**,
 with persistent memory to personalize future conversations.
 
-## 🌟 Key Features & Integrated Services
+[How it works](#how-it-works) · [Run the frontend](#run-the-frontend-locally) · [Deployment](#deployment)
 
-This codebase implements the following capabilities and Google Cloud integrations:
+## How it works
+
+> “I’m staying near Tokyo Station. What can I visit nearby if it rains?”
+
+The agent can look up the forecast, locate the station and search for nearby places. A follow-up request for a visual preview uses a different tool. Weather and place details come from external services, while generated pictures and clips are illustrations.
+
+```mermaid
+flowchart TD
+    UI[Chat in the browser] --> Proxy[FastAPI proxy]
+    Proxy --> Agent[Google ADK agent]
+    Agent <--> Memory[Vertex AI Memory Bank]
+    Agent <--> Catalog[Firestore destination catalog]
+    Agent --> Live[Maps, weather and currency tools]
+    Agent --> Media[Image and video generation]
+    Media --> Store[Cloud Storage]
+```
+
+| Traveler’s request | What the agent uses |
+| --- | --- |
+| “Find a quiet place in Kyoto within my budget.” | Firestore filters destinations by keyword, country, category or budget. Memory Bank can supply previously saved preferences. |
+| “What’s near my hotel?” | Google Maps converts the address to coordinates. Places searches the surrounding area. |
+| “Will it rain tomorrow? What’s ¥8,000 in dollars?” | Open-Meteo supplies forecasts. Separate tools handle exchange rates and local time. |
+| “Show me Tokyo Tower at night.” | Vertex AI generates an image or a short video and returns a link to the stored result. |
+
+**Demo data and visibility.** The media tools return public Cloud Storage links. Use fictional trip details when trying them. Memory Bank can retain travel preferences across sessions.
+
+## Explore the code
+
+- [The agent](./app/agent.py) handles tool selection, destination lookups and memory.
+- [Interface callbacks](./app/a2ui_utils.py) turn agent responses into cards, images and buttons for the A2UI renderer.
+- [Agent API](./app/fast_api_app.py) wraps the agent in FastAPI. The [frontend proxy](./frontend/main.py) connects the [chat page](./frontend/static/index.html) to Agent Engine.
+- [Demo recording](./record_demo.py) uses Playwright to run the example conversation.
+
+<details>
+<summary>Tool names and model configuration</summary>
 
 ### 🧠 Cross-Session Memory Bank (`google.adk.memory`)
 - **Vertex AI Memory Bank Service**: Automatically extracts and retains user travel preferences, budget constraints, preferred travel styles, and past itineraries across chat sessions using `VertexAiMemoryBankService`.
@@ -35,75 +69,49 @@ This codebase implements the following capabilities and Google Cloud integration
 - **Currency Conversion**: Converts travel costs between global currencies using live exchange rates (`convert_currency`).
 - **World Clock & Timezones**: Calculates local time and timezone offsets for global destinations (`get_current_time`).
 
-### 🎨 Adaptive Web UI (A2UI v0.8) & Custom Chat Frontend
-- **A2UI Schema Manager & Basic Catalog**: Generates rich interactive UI surfaces (cards, buttons, text nodes, images) streamed directly via agent callbacks (`a2ui_utils.py`).
-- **FastAPI Proxy & Plain Chat UI**: Modern, teal-accented web interface built with Vanilla CSS and FastAPI (`frontend/`), featuring clickable example prompt chips, image lightbox modal, and one-click copy-to-clipboard functionality.
+</details>
 
----
+## Run the frontend locally
 
-## 🏗️ Architecture & Project Structure
+These commands run the chat interface on your machine. It connects to an agent already deployed in Google Cloud. You can watch the demo above without a cloud account.
 
-```
-smart-travel-concierge/
-├── app/
-│   ├── agent.py               # Main ADK Root Agent, tools, and Memory Bank integration
-│   ├── a2ui_utils.py          # A2UI Basic Catalog schema renderer and callback context
-│   └── fast_api_app.py        # ADK FastAPI wrapper for agent execution
-├── frontend/
-│   ├── main.py                # Lightweight FastAPI proxy connecting UI to Agent Engine
-│   └── static/
-│       └── index.html         # Plain Chat UI with teal rebranding & A2UI renderer
-├── agents-cli-manifest.yaml   # Agent CLI deployment manifest
-├── deployment_metadata.json   # Deployed Agent Runtime metadata and resource IDs
-├── record_demo.py             # Playwright automated demo recording script
-└── demo.gif                   # Looping demo animation of the Smart Travel Concierge
-```
+### 1. Check prerequisites
 
----
+- Python 3.10 or newer and `uv` installed
+- Google Cloud SDK (`gcloud`) authenticated to your project
+- Access to a deployed Agent Engine resource and the services you plan to use
 
-## 🚀 Setup & Local Execution
+### 2. Set your environment
 
-Follow these steps to run the Smart Travel Concierge frontend and agent locally:
-
-### 1. Prerequisites
-- Python 3.10+ installed
-- Google Cloud SDK (`gcloud`) authenticated to your GCP project
-- `uv` package manager installed (`pip install uv`)
-
-### 2. Environment Setup
-Set your target GCP Project ID and Agent Engine Resource Name in your environment:
+In a Bash shell on macOS, Linux or WSL at the repository root, replace each placeholder with your own values. Use the full resource name from your deployment and the region that contains it.
 
 ```bash
-export PROJECT_ID="qwiklabs-gcp-01-6a3970b3bb60"
-export LOCATION="us-east1"
+export PROJECT_ID="YOUR_PROJECT_ID"
+export LOCATION="YOUR_REGION"
 export AGENT_DIRECTORY="app"
-export AGENT_ENGINE_RESOURCE_NAME="projects/88144354193/locations/us-east1/reasoningEngines/4744746716597583872"
+export AGENT_ENGINE_RESOURCE_NAME="projects/YOUR_PROJECT_NUMBER/locations/${LOCATION}/reasoningEngines/YOUR_ENGINE_ID"
 ```
 
-### 3. Install Dependencies
-Install the frontend proxy dependencies:
+### 3. Start the chat interface
 
 ```bash
 cd frontend
+uv venv
+source .venv/bin/activate
 uv pip install -r requirements.txt
-```
-
-### 4. Start the Local Frontend Server
-Launch the FastAPI chat proxy locally on port 8080:
-
-```bash
 export PORT=8080
-uv run python main.py
+python main.py
 ```
 
-Once running, navigate your web browser to `http://localhost:8080` (or the local port exposed by your environment).
+Open [localhost on port 8080](http://localhost:8080) and try asking for the weather in Tokyo.
 
----
+## Deployment
 
-## ☁️ Deployment
+Run each example from the **repository root** with the project and region set in your shell. Review the [agent manifest](./agents-cli-manifest.yaml) and replace any lab-specific settings before deploying. Cloud services may incur charges.
 
-### Deploying Agent to Agent Runtime
-To deploy or update the agent on Google Cloud Agent Platform (Vertex AI Reasoning Engine):
+### Agent Engine
+
+With `agents-cli` installed, deploy or update the agent in your own project.
 
 ```bash
 agents-cli deploy \
@@ -113,11 +121,15 @@ agents-cli deploy \
   --no-confirm-project
 ```
 
-### Deploying Frontend to Cloud Run
-To deploy the plain chat UI frontend service to Cloud Run:
+After deployment, set `AGENT_ENGINE_RESOURCE_NAME` to the resource name returned for your agent.
+
+### Cloud Run frontend
+
+This example allows **public access** to the frontend. Review access, usage limits and media visibility before running it.
 
 ```bash
 gcloud run deploy smart-travel-frontend \
+  --project "$PROJECT_ID" \
   --source ./frontend \
   --region $LOCATION \
   --set-env-vars AGENT_ENGINE_RESOURCE_NAME=$AGENT_ENGINE_RESOURCE_NAME,AGENT_DIRECTORY=$AGENT_DIRECTORY \
