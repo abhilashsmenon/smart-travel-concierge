@@ -1,10 +1,13 @@
 # Smart Travel Concierge
 
-An autonomous AI travel agent built with the **Google Agent Development Kit (ADK)** and **Google Cloud Platform**. The Smart Travel Concierge helps travelers explore destinations, generate AI photos and video previews, query real-time weather and currency conversions, discover local attractions via Google Maps, and manage personalized travel itineraries with cross-session Memory Bank persistence.
+Planning a trip to Japan? Check the weather in Tokyo,
+discover traditional inns in Kyoto, and generate a video
+preview of Tokyo Tower at night — all in one conversation.
 
 ![Smart Travel Concierge Demo](./demo.gif)
 
----
+Built with **Google ADK**, **Vertex AI**, and **Google Maps**,
+with persistent memory to personalize future conversations.
 
 ## 🌟 Key Features & Integrated Services
 
